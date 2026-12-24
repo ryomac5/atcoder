@@ -1,0 +1,46 @@
+{
+  "env": {
+    "AHC_SESSION": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(./ahc *)",
+      "Bash(git status *)",
+      "Bash(git diff *)"
+    ],
+    "deny": [
+      "Read(/{{ROOT}}/.env)",
+      "Bash(git push *)",
+      "Bash(gh gist *)",
+      "Bash(./ahc unlock *)",
+      "Edit(./.claude/**)",
+      "Edit(./.codex/**)"
+    ]
+  },
+  "sandbox": {
+    "excludedCommands": ["./ahc worker *"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [{ "type": "command", "command": "python3 \"{{ROOT}}/src/atc/hooks/ai_guard.py\"" }]
+      },
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/harness/hooks/guard.py\"",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/harness/hooks/keep_going.py\"" }]
+      }
+    ]
+  }
+}

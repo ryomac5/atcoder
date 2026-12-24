@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# 自律ハーネスの入口。使い方は ./ahc --help
+set -euo pipefail
+HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+export PATH="{{CARGO_DIR}}:$PATH" PYTHONPATH="$HERE" PYTHONDONTWRITEBYTECODE=1
+# uv を通さずに環境の python を呼ぶ。エージェントの sandbox では uv のキャッシュに書けない
+exec "{{ROOT}}/.venv/bin/python" -m harness.cli "$@"

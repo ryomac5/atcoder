@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|apply_patch",
+        "hooks": [{ "type": "command", "command": "python3 \"{{HERE}}/harness/hooks/guard.py\"" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "python3 \"{{HERE}}/harness/hooks/keep_going.py\"" }]
+      }
+    ]
+  }
+}

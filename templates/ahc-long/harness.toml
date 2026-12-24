@@ -1,0 +1,35 @@
+# 採点の設定。./ahc lock の後は変えられない。変えるときは利用者が ./ahc unlock を実行する
+
+[contest]
+name = "{{NAME}}"
+start = "{{START}}"
+end = "{{END}}"
+# 利用者が「部門」タブで With AI を選んだ日付。例: "{{DATE}}"
+# 選ぶ前にこのコンテストのために生成AIを使うと規則違反になる。必ず利用者に確かめてから書く
+division_with_ai = ""
+
+[problem]
+# 次の 2 つは問題文から自動で入れた。問題文を読んで確かめ、違えば pahcer_config.toml の objective も直す
+# max: 大きいほど良い / min: 小さいほど良い
+objective = "{{OBJECTIVE}}"
+# absolute: 得点の和で順位が決まる / relative: ケースごとの比や順位で決まる
+scoring = "{{SCORING}}"
+time_limit_sec = {{TIME_LIMIT}}
+interactive = {{INTERACTIVE}}
+
+[run]
+# 同時に走らせるケース数。高性能コアの数より 1 少なくし、エージェントの作業の分を空ける
+threads = {{THREADS}}
+# 手元の時計を進める倍率。ジャッジが手元より 1.1 倍遅いなら 1.1 にし、探索の量をそろえる
+# 測り方: 同じ入力で、手元とコードテストの stderr に出る iter を比べる
+clock_scale = 1.0
+
+[judge]
+# 1 回の採点の上限（分）。ケース数の上限はここから決まる
+minutes = 15
+# 上限まで回したとき、差が標準誤差の何倍なら採用するか
+z_keep = 2.0
+# 途中で採用してよい線
+z_early = 3.0
+# 採用に届く見込みがこれを切ったら、途中で打ち切る
+give_up = 0.10
