@@ -1,0 +1,23 @@
+# ジャッジの PyPy（3.11-v7.3.20）と同じ版のライブラリを入れる環境。
+# `./atc test` と短期 AHC の pahcer がこの中の python を使う
+[project]
+name = "atcoder-pypy"
+version = "1.0.0"
+description = "ジャッジの PyPy と同じ版の環境"
+requires-python = "==3.11.*"
+dependencies = [
+    "ac-library-python",
+    "more-itertools==10.7.0",
+    "networkx==3.5",
+    "numpy==2.3.2",
+    "sortedcontainers==2.4.0",
+    "sympy==1.14.0",
+]
+
+[tool.uv]
+package = false
+# numpy の PyPy 向け wheel がない環境で、長いソースビルドに入らないようにする
+no-build-package = ["numpy"]
+
+[tool.uv.sources]
+ac-library-python = { git = "https://github.com/not522/ac-library-python", rev = "27fdbb71cd0d566bdeb12746db59c9d908c6b5d5" }

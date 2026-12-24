@@ -1,0 +1,19 @@
+{
+  "recommendations": [
+    // 表示
+    "MS-CEINTL.vscode-language-pack-ja",
+    "PKief.material-icon-theme",
+    // エディタ
+    "mosapride.zenkaku",
+    "oderwat.indent-rainbow",
+    "usernamehw.errorlens",
+    "mechatroner.rainbow-csv",
+    // Python
+    "ms-python.python",
+    "charliermarsh.ruff",
+    "ms-toolsai.jupyter",
+    // Rust
+    "rust-lang.rust-analyzer",
+    "tamasfe.even-better-toml"
+  ]
+}

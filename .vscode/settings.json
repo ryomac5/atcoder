@@ -1,0 +1,55 @@
+{
+  // 生成AI。ABC・ARC・AGC は補完も禁止、短期 AHC は指定された補完だけが認められる（docs/agents/ai-rules.md）
+  // 短期 AHC で Copilot の補完を使うときは、上の 1 つを false に、下の 2 つを true にする。Chat と Agent は使えない
+  "chat.disableAIFeatures": true,
+  "github.copilot.enable": { "*": false },
+  "github.copilot.nextEditSuggestions.enabled": false,
+
+  // 見た目
+  "editor.fontSize": 12,
+  "terminal.integrated.fontSize": 12,
+  "editor.renderWhitespace": "boundary",
+  "editor.wordWrap": "on",
+  "explorer.compactFolders": false,
+  "extensions.ignoreRecommendations": true,
+
+  // Python
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "[python]": {
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": { "source.organizeImports": "explicit" }
+  },
+  "jupyter.askForKernelRestart": false,
+
+  // Rust
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer",
+    "editor.formatOnSave": true
+  },
+
+  // ファイル
+  "files.insertFinalNewline": true,
+  "files.trimFinalNewlines": true,
+  "files.trimTrailingWhitespace": true,
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.mypy_cache": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true,
+    "**/.venv": true
+  },
+  // 入力ケースやビルドの成果物が多いので、監視と検索から外す
+  "files.watcherExclude": {
+    "**/target/**": true,
+    "archive/**": true,
+    "contests/*/tools/**": true,
+    "contests/*/work/**": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "archive": true,
+    "contests/*/tools/in": true,
+    "contests/*/work": true
+  }
+}

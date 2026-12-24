@@ -1,0 +1,23 @@
+# コンテストごとの作業場。開催中の解答を外へ出さないよう、まるごと追跡しない
+contests/
+
+# 作り直す前の構成と、過去のコンテスト
+archive/
+
+# ログインの Cookie
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Rust。.cache は ./scripts/setup が作るビルド済みの依存
+target/
+.cache/
+
+.DS_Store

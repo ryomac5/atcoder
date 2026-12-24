@@ -1,0 +1,5 @@
+# ジャッジの rustc と同じ版。手元だけで通るコードを提出しないため
+[toolchain]
+channel = "1.89.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

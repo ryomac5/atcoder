@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# 新しいマシンで 1 回だけ実行する。何度実行しても同じ結果になる。
+set -euo pipefail
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+
+# Homebrew の rustup は PATH に cargo を置かない
+export PATH="$PATH:/opt/homebrew/opt/rustup/bin"
+for tool in uv cargo rustup pahcer; do
+  command -v "$tool" >/dev/null || { echo "$tool がない。README の「準備」を見て導入する" >&2; exit 1; }
+done
+
+echo "== Python"
+uv sync --frozen
+uv sync --frozen --project runtimes/pypy
+
+echo "== Rust"
+# 入れる版は rust-toolchain.toml が決める
+rustup toolchain install
+# 長期 AHC の依存を先に取ってビルドしておく。エージェントの sandbox では ~/.cargo に書けない。
+# できたものは ./atc new が複製して使うので、コンテストの開始直後に待たずに済む
+cargo build --release --locked --manifest-path templates/ahc-long/Cargo.toml --target-dir .cache/rust
+
+echo "用意できた。./atc --help で使い方を見る"
