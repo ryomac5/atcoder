@@ -1,0 +1,233 @@
+"""./atc の部品。ネットには出ない。"""
+
+import json
+from dataclasses import replace
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from atc import ahc, algo
+from atc.contest import AHC_LONG, AHC_SHORT, ALGO, build_contest
+from atc.site import (
+    ContestPage,
+    convert_statement,
+    count_official_cases,
+    detect_scoring,
+    find_tools_zip,
+    parse_contest,
+    parse_problems,
+    parse_screens,
+    read_session,
+)
+
+PRINT_PAGE = """
+<div class="col-sm-12">
+  <span class="h2">A - Advent Calendar</span>
+  <p>実行時間制限: 2 sec / メモリ制限: 1024 MiB</p>
+  <div id="task-statement"><span class="lang"><span class="lang-ja">
+    <h3>問題文</h3><p><var>N</var> を出力せよ。</p>
+    <h3>入力</h3><pre><var>N</var>
+</pre>
+    <h3>入力例 1</h3><pre>20 &lt;
+</pre>
+    <h3>出力例 1</h3><pre>4
+</pre>
+    <h3>入力例 2</h3><pre>
+24
+</pre>
+    <h3>出力例 2</h3><pre>0
+</pre>
+  </span><span class="lang-en"><h3>Sample Input 1</h3><pre>99
+</pre><h3>Sample Output 1</h3><pre>99
+</pre></span></span></div>
+</div>
+<div class="col-sm-12">
+  <span class="h2">B - Guess</span>
+  <p>実行時間制限: 500 ms / メモリ制限: 1024 MiB</p>
+  <div id="task-statement"><h3>入出力例</h3><p>なし</p><pre>1</pre></div>
+</div>
+"""
+
+
+def make_page(hours: float, title: str = "AtCoder Heuristic Contest 999") -> ContestPage:
+    start = datetime.fromisoformat("2026-12-26T15:00:00+09:00")
+    return ContestPage(title, start, start + timedelta(hours=hours))
+
+
+# ---- ページの解析 ----
+
+
+def test_parse_problems_reads_samples_and_limits() -> None:
+    first, second = parse_problems(PRINT_PAGE)
+    assert (first.letter, first.title, first.limit_sec) == ("a", "Advent Calendar", 2.0)
+    assert first.samples == [("20 <\n", "4\n"), ("24\n", "0\n")]
+    assert (second.limit_sec, second.samples) == (0.5, [])
+
+
+def test_parse_contest_and_screens() -> None:
+    page = parse_contest(
+        "<title>ABC 999 - AtCoder</title>"
+        "<time class='fixtime fixtime-full'>2026-12-26 21:00:00+0900</time>"
+        "<time class='fixtime fixtime-full'>2026-12-26 22:40:00+0900</time>"
+    )
+    assert (page.title, page.end - page.start) == ("ABC 999", timedelta(minutes=100))
+    row = '<td class="text-center no-break"><a href="/contests/abc999/tasks/abc999_a">A</a></td>'
+    assert parse_screens(row) == {"a": "abc999_a"}
+
+
+def test_scoring_is_read_from_statement() -> None:
+    # 目的が「小さくせよ」でも、得点が大きいほど良い問題がある（AHC070）
+    short = "危険度をできるだけ小さくせよ。各テストケースの得点の合計が提出の得点となる。"
+    long = "絶対スコアは小さければ小さいほど良い。相対評価スコアが得られ、その和が提出の得点となる。"
+    assert detect_scoring(short) == ("max", "absolute")
+    assert detect_scoring(long) == ("min", "relative")
+    assert detect_scoring("得点の説明がない文") is None
+
+
+def test_tools_zip_skips_windows_binary() -> None:
+    page = 'href="https://img.atcoder.jp/ahc999/x_windows.zip" href="https://img.atcoder.jp/ahc999/x.zip"'
+    assert find_tools_zip(page) == "https://img.atcoder.jp/ahc999/x.zip"
+
+
+def test_statement_keeps_math_and_code() -> None:
+    text = convert_statement("<h3>制約</h3><ul><li><var>N\\le 5</var></li></ul><pre>1 2\n</pre>")
+    assert "## 制約" in text
+    assert "- $N\\le 5$" in text
+    assert "```\n1 2\n```" in text
+
+
+def test_session_is_read_only_from_its_key(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    assert read_session(env) is None
+    env.write_text("OTHER=1\nREVEL_SESSION='abc'\n", encoding="utf-8")
+    assert read_session(env) == "abc"
+
+
+# ---- コンテストの種類 ----
+
+
+def test_kind_and_ai_policy_follow_contest_length() -> None:
+    short, long = build_contest("ahc999", make_page(4)), build_contest("ahc999", make_page(240))
+    algo_contest = build_contest("abc999", make_page(1.67, "AtCoder Beginner Contest 999"))
+    assert (short.kind, short.ai) == (AHC_SHORT, "forbidden")
+    assert (long.kind, long.ai) == (AHC_LONG, "allowed")
+    assert (algo_contest.kind, algo_contest.ai) == (ALGO, "forbidden")
+
+
+@pytest.mark.parametrize(
+    ("expected", "actual", "same"),
+    [
+        ("1 2\n3\n", "1 2 3", True),
+        ("0.5", "0.5000001", True),
+        ("5", "5.0", False),
+        ("1 2", "1", False),
+        ("Yes", "No", False),
+    ],
+)
+def test_match_output(expected: str, actual: str, same: bool) -> None:
+    assert algo.match_output(expected, actual) is same
+
+
+def test_waiting_message_appears_only_before_start() -> None:
+    now = datetime.now().astimezone()
+    later = build_contest("ahc999", ContestPage("AHC", now + timedelta(hours=1), now + timedelta(hours=5)))
+    running = build_contest("ahc999", ContestPage("AHC", now - timedelta(hours=1), now + timedelta(hours=3)))
+    assert "まだ始まっていない" in later.describe_wait()
+    assert running.describe_wait() == ""
+
+
+# ---- 生成AIで作った雛形の扱い ----
+
+
+def test_unpublished_template_is_not_placed_before_the_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """公開されていない雛形を、開催中のコンテストに置かない。"""
+    monkeypatch.setattr("atc.contest.CONTESTS", tmp_path)
+    now = datetime.now().astimezone()
+    running = build_contest("ahc999", ContestPage("AHC", now - timedelta(hours=1), now + timedelta(hours=3)))
+    over = build_contest("ahc998", ContestPage("AHC", now - timedelta(hours=9), now - timedelta(hours=5)))
+    for contest in (running, over):
+        contest.directory.mkdir()
+
+    monkeypatch.setattr(ahc, "find_published_url", lambda contest, file: "")
+    assert ahc.place_short_files(running, "sa")
+    assert (running.directory / "main.py").read_text(encoding="utf-8") == ""
+    assert ahc.place_short_files(over, "sa") == []
+    assert "class State" in (over.directory / "main.py").read_text(encoding="utf-8")
+
+    monkeypatch.setattr(ahc, "find_published_url", lambda contest, file: "https://example.com/x")
+    assert ahc.place_short_files(running, "sa") == []
+    first_line = (running.directory / "main.py").read_text(encoding="utf-8").splitlines()[0]
+    assert first_line.endswith("https://example.com/x")
+
+
+def test_template_url_requires_same_public_content(monkeypatch: pytest.MonkeyPatch) -> None:
+    """URL を出すのは、手元と同じ中身が、開始前の日付で、誰にでも見えるときだけ。"""
+    contest = build_contest("ahc999", make_page(4))
+    template = ahc.SHORT_TEMPLATES / "sa.py"
+    git = {"log": "abc123 2026-12-25T09:00:00+09:00", "remote": "https://github.com/someone/contests.git"}
+    monkeypatch.setattr(ahc, "run_git", lambda *args: git[args[0]])
+    public: dict[str, bytes] = {}
+    monkeypatch.setattr(ahc, "fetch", public.get)
+    raw = "https://raw.githubusercontent.com/someone/contests/abc123/templates/ahc-short/sa.py"
+
+    assert ahc.find_published_url(contest, template) == ""  # 非公開か、まだ push していない
+    public[raw] = b"old"
+    assert ahc.find_published_url(contest, template) == ""  # 公開した後に手元を直した
+    public[raw] = template.read_bytes()
+    expected = "https://github.com/someone/contests/blob/abc123/templates/ahc-short/sa.py"
+    assert ahc.find_published_url(contest, template) == expected
+    git["remote"] = "git@github.com:someone/contests.git"
+    assert ahc.find_published_url(contest, template) == expected
+
+    git["log"] = "abc123 2026-12-26T16:00:00+09:00"
+    assert ahc.find_published_url(contest, template) == ""  # 開始後の版
+    git["log"], git["remote"] = "", ""
+    assert ahc.find_published_url(contest, template) == ""  # commit も公開先もない
+
+
+def test_pahcer_config_uses_judge_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("atc.contest.CONTESTS", tmp_path)
+    contest = build_contest("ahc999", make_page(4))
+    contest.directory.mkdir()
+    ahc.write_pahcer_config(contest, "min", interactive=True, runtime="pypy", threads=4, cases=50)
+    text = (contest.directory / "pahcer_config.toml").read_text(encoding="utf-8")
+    python = json.dumps(str(ahc.find_runtime("pypy")))
+    assert f'args = [{python}, "-X", "int_max_str_digits=0", "./main.py"]' in text
+    assert 'objective = "Min"' in text
+    assert "threads = 4" in text
+    assert "end_seed = 50" in text
+    assert '"cargo", "build"' in text
+
+
+def test_written_answer_is_never_overwritten(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("atc.contest.CONTESTS", tmp_path)
+    contest = build_contest("ahc999", make_page(4))
+    contest.directory.mkdir()
+    (contest.directory / "main.py").write_text("print(1)\n", encoding="utf-8")
+    ahc.place_short_files(contest, "sa")
+    assert (contest.directory / "main.py").read_text(encoding="utf-8") == "print(1)\n"
+
+
+def test_run_shows_score_scaled_to_official_cases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    """手元の 2 ケースの合計を、順位表と見比べられる 150 ケース分に直す。"""
+    assert count_official_cases("合計で 150 個のテストケースがあり、") == 150
+    monkeypatch.setattr("atc.contest.CONTESTS", tmp_path)
+    fake = tmp_path / "pahcer"
+    result = {"total_score": 3000, "case_count": 2}
+    fake.write_text(
+        f"#!/bin/sh\nmkdir -p pahcer/json\necho \"引数 $*\"\necho '{json.dumps(result)}' > pahcer/json/result_1.json\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    monkeypatch.setattr(ahc, "find_pahcer", lambda: fake)
+    contest = replace(build_contest("ahc999", make_page(4)), official_cases=150)
+    contest.directory.mkdir()
+    (contest.directory / "pahcer_config.toml").write_text("", encoding="utf-8")
+    assert ahc.run_pahcer(contest, ["-c", "貪欲"]) == 0
+    shown = capfd.readouterr().out
+    assert "引数 run -c 貪欲" in shown
+    assert "合計: 3,000 点（2 ケース）" in shown
+    assert "本番の 150 ケースに換算: 225,000 点" in shown

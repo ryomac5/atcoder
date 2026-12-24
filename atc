@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# どのフォルダからでも呼べる入口。使い方は ./atc --help
+set -euo pipefail
+ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+PYTHON="$ROOT/.venv/bin/python"
+[ -x "$PYTHON" ] || { echo "Python の環境がない。先に $ROOT/scripts/setup を実行する" >&2; exit 1; }
+PYTHONPATH="$ROOT/src" exec "$PYTHON" -m atc.cli "$@"
