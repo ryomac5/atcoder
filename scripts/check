@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# lint・型・テスト。独立なものを同時に走らせ、1 つでも失敗したら失敗する。
+set -uo pipefail
+# 長期 AHC のセッションの Stop hook からは走らせない。採点と計算機を取り合い、
+# エージェントを、解答と関係のない失敗の修理に向かわせてしまう
+[ -z "${AHC_SESSION:-}" ] || exit 0
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+BIN=.venv/bin
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/atc-check.XXXXXX") || exit 1
+trap 'rm -rf "$OUT"' EXIT
+
+names=() pids=()
+start() {
+  names+=("$1")
+  "${@:2}" >"$OUT/$1" 2>&1 &
+  pids+=($!)
+}
+
+start lint "$BIN/ruff" check .
+start format "$BIN/ruff" format --check .
+start types "$BIN/mypy" src/atc templates/ahc-long/harness tests
+start shell bash -n atc scripts/setup scripts/check templates/ahc-long/ahc
+start tests-parts "$BIN/pytest" tests --ignore tests/test_harness.py
+start tests-flow-1 "$BIN/pytest" tests/test_harness.py -k "own or worker or cleanup"
+start tests-flow-2 "$BIN/pytest" tests/test_harness.py -k "not own and not worker and not cleanup"
+
+failed=0
+for i in "${!pids[@]}"; do
+  if wait "${pids[$i]}"; then
+    echo "ok    ${names[$i]}"
+  else
+    echo "失敗  ${names[$i]}"
+    tail -n 40 "$OUT/${names[$i]}"
+    failed=1
+  fi
+done
+exit $failed

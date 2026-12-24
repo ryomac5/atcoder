@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AtCoder 環境の使い方</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1a1a; --sub: #626264; --line: #d8d8db;
+    --panel: #f5f6f8; --accent: #0031d8; --warn-bg: #fff4e5; --warn-line: #c77700;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16171a; --fg: #ececee; --sub: #a3a4a9; --line: #393b41;
+      --panel: #202227; --accent: #8fb0ff; --warn-bg: #33270f; --warn-line: #e0a030;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.8 system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 32px 20px 80px; display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 960px) { .page { grid-template-columns: 200px minmax(0, 1fr); } }
+  nav { font-size: 14px; }
+  nav ol { list-style: none; margin: 0; padding: 0; }
+  nav li { margin: 6px 0; }
+  nav a { color: var(--sub); text-decoration: none; }
+  nav a:hover { color: var(--accent); }
+  @media (min-width: 960px) { nav { position: sticky; top: 32px; align-self: start; } }
+  h1 { font-size: 28px; line-height: 1.4; margin: 0 0 8px; }
+  h2 { font-size: 21px; margin: 56px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 32px 0 8px; }
+  p, ul, ol { margin: 10px 0; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code { font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 12px 0; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--sub); font-weight: 600; white-space: nowrap; }
+  .note { background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 10px 16px; border-radius: 0 6px 6px 0; margin: 16px 0; }
+  .say { border-left: 4px solid var(--accent); background: var(--panel); padding: 8px 16px; border-radius: 0 6px 6px 0; margin: 10px 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 16px 0; list-style: none; counter-reset: step; }
+  .flow li { flex: 1 1 150px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; font-size: 14px; line-height: 1.6; }
+  .flow b { display: block; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="page">
+<nav aria-label="目次">
+  <ol>
+    <li><a href="#overview">全体像</a></li>
+    <li><a href="#setup">準備</a></li>
+    <li><a href="#algo">ABC・ARC・AGC</a></li>
+    <li><a href="#short">短期 AHC</a></li>
+    <li><a href="#long">長期 AHC</a></li>
+    <li><a href="#long-start">　始め方</a></li>
+    <li><a href="#long-run">　自律の間</a></li>
+    <li><a href="#long-judge">　採点の読み方</a></li>
+    <li><a href="#long-end">　終わり方</a></li>
+    <li><a href="#practice">過去問での練習</a></li>
+    <li><a href="#trouble">困ったとき</a></li>
+  </ol>
+</nav>
+<main>
+<h1>AtCoder 環境の使い方</h1>
+<p>コンテスト名を渡すと、種類に合ったフォルダができます。種類は名前と開催時間から決まります。</p>
+
+<h2 id="overview">全体像</h2>
+<div class="scroll"><table>
+  <tr><th>コンテスト</th><th>始め方</th><th>言語</th><th>採点</th><th>開催中の生成AI</th></tr>
+  <tr><td>ABC・ARC・AGC</td><td><code>./atc new abc490</code></td><td>Python</td><td>サンプル</td><td>禁止。補完も禁止</td></tr>
+  <tr><td>短期 AHC</td><td><code>./atc new ahc076</code></td><td>Python</td><td>pahcer</td><td>禁止。指定された補完だけ可</td></tr>
+  <tr><td>長期 AHC</td><td><code>./atc new ahc080</code></td><td>Rust</td><td>pahcer と自律ハーネス</td><td>With AI 部門なら自由</td></tr>
+</table></div>
+<p>禁止のコンテストでは、開催時間の間、Claude Code と Codex を hook が止めます。終われば自動で使えるようになります。</p>
+<p>Codex の hook は、信頼するまで動きません。リポジトリのルートで <code>codex</code> を起動し、<code>/hooks</code> を開いて一度信頼してください。長期のフォルダには専用の hook があるので、そこでも同じ操作をします。</p>
+<p>VS Code の Copilot は、このリポジトリでは切ってあります。</p>
+
+<h2 id="setup">準備</h2>
+<p>新しいマシンで 1 回だけ行います。</p>
+<pre><code>brew install uv rustup
+rustup default stable
+cargo install pahcer --locked
+./scripts/setup</code></pre>
+<p>どのフォルダからでも呼べるようにするには、<code>~/.zshrc</code> に <code>alias atc=~/00_project/atcoder/atc</code> を足します。</p>
+<h3>ログインの Cookie</h3>
+<p>開催中の問題は、ログインしないと読めません。サンプルと公式ツールを自動で取るには、Cookie を <code>.env</code> に書きます。</p>
+<ol>
+  <li>ブラウザで AtCoder にログインする</li>
+  <li>開発者ツールの Cookie から <code>REVEL_SESSION</code> の値を写す</li>
+  <li>リポジトリのルートの <code>.env</code> に <code>REVEL_SESSION=値</code> と書く</li>
+</ol>
+<p><code>.env</code> は git に入りません。エージェントにも読ませない設定です。</p>
+
+<h2 id="algo">ABC・ARC・AGC</h2>
+<pre><code>./atc new abc490                    # a.py から g.py とサンプルができる
+./atc test a                        # PyPy で確かめる
+./atc test a --runtime cpython      # numba などを使うとき
+./atc submit a                      # コードを写し、提出ページを開く</code></pre>
+<ul>
+  <li>コンテスト名を省くと、いまいるフォルダか、最後に作ったコンテストが対象になります</li>
+  <li>サンプルを取れなかったら、Cookie を書いてから同じ <code>new</code> をもう一度実行します。書きかけの解答は残ります</li>
+  <li>AtCoder の提出は、ページでの確認が要ります。貼り付けて送信するところは手で行います</li>
+</ul>
+
+<h2 id="short">短期 AHC</h2>
+<pre><code>./atc new ahc076                    # 公式ツールの取得からビルドまで行う
+./atc run -c "貪欲"                 # 100 ケースを採点する。-c はメモ
+cd contests/ahc076 && pahcer list   # これまでの結果</code></pre>
+<ul>
+  <li><code>./atc run</code> は <code>pahcer run</code> を呼び、合計点と、本番のケース数に換算した点を足して出します。換算した点は順位表と見比べられます</li>
+  <li>後ろに付けた指定は pahcer にそのまま渡ります。コンテストのフォルダで <code>pahcer run</code> を直接使っても採点できます</li>
+  <li>Cookie がないときは、公式ツールの zip を <code>~/Downloads</code> に置いてから <code>new</code> を実行します。使い終わった zip は消えます</li>
+  <li>得点の向きは問題文から読み取ります。読み取れなければ最大化にし、その旨を表示します。<code>--min</code> で指定もできます</li>
+  <li>解答は PyPy で動きます。numba を使うなら <code>--runtime cpython</code> を付けます</li>
+  <li>同時に走るのは高性能コアの数までです。効率コアを使うと、時間で打ち切る解の点が揺れます</li>
+</ul>
+<div class="note">
+  <p>雛形（<code>--template sa</code> など）は生成AIで作りました。開催中に使えるのは、開始前に公開した版だけです。提出コードには、公開した場所の URL を書く決まりがあります。</p>
+  <p>このリポジトリは公開なので、push してあれば条件を満たします。<code>./atc new</code> が、手元と同じ中身が公開されているかを確かめ、URL を先頭に入れます。公開されていなければ <code>main.py</code> を空で作ります。</p>
+  <p>雛形を直したら、開始前に push してください。開始前に <code>./atc new ahc076</code> を実行すると、使えるかどうかが表示されます。</p>
+</div>
+
+<h2 id="long">長期 AHC</h2>
+<p>With AI 部門の解答を、エージェントが自分で改善し続けます。人の仕事は、部門の選択と、方針の指示と、提出です。</p>
+<ol class="flow">
+  <li><b>案を出す</b>何を変え、なぜ効くかを 1 行で書く</li>
+  <li><b>試す</b>固定の入力で、壊れていないかを見る</li>
+  <li><b>採点</b>新しい入力で、最良と交互に走らせて比べる</li>
+  <li><b>決める</b>統計の線を超えたら最良を入れ替える</li>
+  <li><b>残す</b>採らなかった案も、分かったことと一緒に残す</li>
+</ol>
+
+<h3 id="long-start">始め方</h3>
+<ol>
+  <li>コンテストの「部門」タブで With AI 部門を選ぶ。生成AIを使うより先に選ぶ決まりがある</li>
+  <li><code>./atc new ahc080</code> を実行する</li>
+  <li><code>cd contests/ahc080</code> で移り、<code>claude</code> を起動する。<code>codex</code> でもよい</li>
+</ol>
+<div class="say">With AI 部門を選びました。始めてください</div>
+<p>エージェントは問題を読み、採点の設定を確かめ、動く最小の解答を作ります。提出を頼まれたら、手で提出して点を伝えてください。手元の点と合うかを、ここで確かめます。</p>
+<p>設定を固定する <code>./ahc lock</code> をエージェントが実行すると、自律の段階に入ります。</p>
+
+<h3 id="long-run">自律の間</h3>
+<p>返事をしなくても、開催時間が終わるまで続きます。指示を足したいときは、そのまま書きます。</p>
+<div class="say">初期解の作り方より、評価関数を先に見直して</div>
+<div class="say">E0031 を提出した。12,345,678 点で 23 位</div>
+<div class="scroll"><table>
+  <tr><th>したいこと</th><th>方法</th></tr>
+  <tr><td>状況を見る</td><td><code>./ahc status</code></td></tr>
+  <tr><td>最良の版を手で走らせる</td><td><code>pahcer run</code>。結果は <code>pahcer list</code> に残る</td></tr>
+  <tr><td>提出する</td><td><code>./ahc submit</code> が <code>submissions/</code> にファイルを作る。貼り付けて送信する</td></tr>
+  <tr><td>止める</td><td>「止めて」と書く。または <code>./ahc stop</code></td></tr>
+  <tr><td>再開する</td><td><code>./ahc resume</code> のあと <code>claude --continue</code> で「続けて」と書く</td></tr>
+  <tr><td>採点の設定を変える</td><td><code>./ahc unlock</code>。エージェントには実行できない。直したら <code>./ahc lock</code> で固め直す</td></tr>
+</table></div>
+<h3>寝ている間の動かし方</h3>
+<p>会話の利用枠が切れても、担当を別の端末で動かし続けられます。利用上限で止まっても、待って自分で再開します。</p>
+<pre><code>./ahc worker sa --runs 20                 # sa は担当の名前。方向は workers/sa/STRATEGY.md
+./ahc worker beam --cli codex --runs 20   # Codex の枠で動かす</code></pre>
+<p>担当が動いている間は、Mac の自動スリープを止めます。ふたは開けたまま、電源につないでおいてください。会話のほうを動かし続けるなら、<code>caffeinate -i claude</code> で起動します。</p>
+<p>同時に動かすのは 2 人か 3 人までにします。採点は計算機を取り合わないよう、1 つずつしか動きません。</p>
+
+<h3 id="long-judge">採点の読み方</h3>
+<pre><code>E0002: promoted — 最良より良い
+  Δ=+12.3456% ± 1.2345（z=+10.00、60 ケース、勝55 分1 敗4）
+  平均 158,805.6 点、最長 1.86 秒、採点に 42 秒</code></pre>
+<div class="scroll"><table>
+  <tr><th>表示</th><th>意味</th></tr>
+  <tr><td>promoted</td><td>最良になった。<code>src/main.rs</code> が入れ替わる</td></tr>
+  <tr><td>branch</td><td>別の系統の中で良くなった。最良とはまだ比べていない</td></tr>
+  <tr><td>discard</td><td>良くなったと言えない。または悪くなった</td></tr>
+  <tr><td>invalid</td><td>点が出ないケースか、時間切れがあった。入力は <code>work/failed/</code> に残る</td></tr>
+  <tr><td>Δ と ±</td><td>最良との差と、その標準誤差。z は差が標準誤差の何倍か</td></tr>
+</table></div>
+<p>手元の計算機は、ほかのアプリの負荷で速さが揺れます。この M1 で測ると、同時に 3 本走らせたときの反復回数は、1 本のときの 45% まで落ちるケースがありました。</p>
+<p>そのため、点の絶対値は比べません。同じ入力で交互に走らせた差だけを使います。重いアプリを閉じておくと、決着が早くなります。</p>
+
+<h3 id="long-end">終わり方</h3>
+<ul>
+  <li>最後に提出した版だけがシステムテストを受けます。最良を提出したかを <code>./ahc status</code> で確かめます</li>
+  <li>終わったら <code>./ahc writeup</code> で、AI の使い方の解説の下書きを作ります</li>
+  <li>With AI 部門で GP30 のポイントを得るには、終了から 1 週間以内に解説タブへ投稿します</li>
+</ul>
+
+<h2 id="practice">過去問での練習</h2>
+<p>終わったコンテストでも同じコマンドが使えます。規則の制限はありません。本番の前に、長期のハーネスを一度通しておくと安心です。</p>
+<pre><code>./atc new ahc074        # 初めて 2 部門に分かれた長期コンテスト
+cd contests/ahc074 && claude</code></pre>
+<p>始めるときに、続ける時間を伝えます。エージェントが <code>./ahc lock --practice 8</code> のように期限を置き、本番と同じように自律で進めます。</p>
+<div class="say">過去問の練習です。8 時間続けてください</div>
+
+<h2 id="trouble">困ったとき</h2>
+<div class="scroll"><table>
+  <tr><th>症状</th><th>対処</th></tr>
+  <tr><td>公式ツールの zip が見つからない</td><td>問題ページから zip を落として、同じ <code>new</code> を実行する。URL を渡してもよい</td></tr>
+  <tr><td>「lock の後に変わったファイルがある」</td><td>採点の道具が書き換わっている。身に覚えがなければ中身を確かめ、<code>./ahc unlock</code> と <code>./ahc lock</code> で固め直す</td></tr>
+  <tr><td>採点がなかなか始まらない</td><td>別の採点が動いている。待っている相手の名前と経過時間が表示される</td></tr>
+  <tr><td>エージェントが <code>src/main.rs</code> を書き換えられる</td><td>hook が読み込まれていない。コンテストのフォルダで起動し直す</td></tr>
+  <tr><td>終わったコンテストで AI が止まる</td><td><code>contest.json</code> の <code>end</code> を確かめる。時刻が読めないときは、開催中とみなして止める</td></tr>
+  <tr><td>端末で <code>cargo</code> が見つからない</td><td><code>~/.zshrc</code> に <code>export PATH="/opt/homebrew/opt/rustup/bin:$PATH"</code> を足す。<code>./atc</code> と <code>pahcer run</code> は、足さなくても動く</td></tr>
+</table></div>
+</main>
+</div>
+</body>
+</html>
