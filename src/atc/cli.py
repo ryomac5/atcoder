@@ -35,7 +35,9 @@ def build_parser() -> argparse.ArgumentParser:
     direction.add_argument("--min", dest="objective", action="store_const", const="min", help="AHC: 小さいほど良い問題")
     new.add_argument("--cases", type=int, default=DEFAULT_CASES, help="AHC: 手元の入力の数")
     new.add_argument("--runtime", choices=RUNTIMES, default="pypy", help="短期 AHC: 解答を動かす Python")
-    new.add_argument("--template", choices=["main", "sa", "beam"], default="main", help="短期 AHC: 解答の雛形")
+    new.add_argument(
+        "--template", choices=["main", "sa", "sa_max", "beam"], default="main", help="短期 AHC: 解答の雛形"
+    )
     length = new.add_mutually_exclusive_group()
     length.add_argument("--short", dest="is_long", action="store_false", default=None, help="AHC: 短期として作る")
     length.add_argument("--long", dest="is_long", action="store_true", default=None, help="AHC: 長期として作る")

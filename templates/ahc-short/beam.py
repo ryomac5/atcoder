@@ -4,7 +4,8 @@
   2. 候補: enumerate_moves
   3. 評価: calc_move_score (大きいほど良い。最小化は符号を反転して持つ)
   4. 遷移: apply (+ 重複除去の key)
-候補は採点のみ行い、上位 BEAM_WIDTH 件だけ copy+apply で実体化する
+候補は採点のみ行い、上位の幅の分だけ copy+apply で実体化する
+幅は、残り時間と残りターン数から毎ターン決め直す。時間が切れたら幅 1 で最後まで進む
 """
 
 import sys
@@ -13,7 +14,9 @@ import time
 START = time.perf_counter()
 
 # ========== 調整パラメータ ==========
-BEAM_WIDTH = 100  # 時間が余れば広げ、足りなければ絞る
+TIME_LIMIT = 1.8  # 秒。PyPy は起動に 0.1〜0.2 秒かかるので、制限時間より余裕を持たせる
+FIRST_WIDTH = 100  # 最初のターンの幅。以後は自動で決まる
+MAX_WIDTH = 10_000  # 幅の上限。メモリが足りなければ下げる
 
 
 class State:
@@ -65,17 +68,22 @@ class Solver:
 
     def run(self) -> list:
         beam = [(self.root, None)]  # (状態, 履歴ノード)
-        for _ in range(self.root.turns):
+        width = FIRST_WIDTH
+        width_sum = 0
+        for turn in range(self.root.turns):
+            turn_start = time.perf_counter()
             # 全候補を採点する(実体化はまだしない)
             candidates = []  # (評価値, 親index, 手)
             for idx, (state, _) in enumerate(beam):
                 for move in state.enumerate_moves():
                     candidates.append((state.calc_move_score(move), idx, move))
+                if candidates and time.perf_counter() - START >= TIME_LIMIT:
+                    break  # 良い親から順に見ているので、残りは捨てる
             if not candidates:
                 break
             candidates.sort(key=lambda c: c[0], reverse=True)
 
-            # 上位 BEAM_WIDTH 件だけ実体化する(重複除去つき)
+            # 上位 width 件だけ実体化する(重複除去つき)
             next_beam = []
             seen = set()
             for _value, idx, move in candidates:
@@ -88,11 +96,22 @@ class Solver:
                         continue
                     seen.add(k)
                 next_beam.append((nxt, Node(move, hist)))
-                if len(next_beam) == BEAM_WIDTH:
+                if len(next_beam) >= width or time.perf_counter() - START >= TIME_LIMIT:
                     break
+
+            # 1 状態あたりの時間から、残りを均等に使い切る幅を求める。計測の揺れに備え、変化は半分から 2 倍まで
+            now = time.perf_counter()
+            cost = max(now - turn_start, 1e-9) * 2 / (len(beam) + len(next_beam))
+            budget = max(TIME_LIMIT - (now - START), 0.0) / max(self.root.turns - turn - 1, 1)
+            width = max(1, min(int(budget / cost), width * 2, MAX_WIDTH), width // 2)
+            width_sum += len(next_beam)
             beam = next_beam
 
-        best_state, best_hist = beam[0]  # 採点順に詰めたので先頭が最良
+        print(
+            f"平均の幅 = {width_sum / max(self.root.turns, 1):.1f}  time = {time.perf_counter() - START:.3f}",
+            file=sys.stderr,
+        )
+        _, best_hist = beam[0]  # 採点順に詰めたので先頭が最良
         return restore_moves(best_hist)
 
 

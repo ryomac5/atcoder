@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -245,6 +246,57 @@ def test_tools_zip_is_found_in_downloads(tmp_path: Path, monkeypatch: pytest.Mon
         with zipfile.ZipFile(tmp_path / name, "w") as archive:
             archive.writestr(member, "")
     assert ahc.locate_zip(None) == (tmp_path / "tools.zip", True)
+
+
+def fill_template(name: str, state: str, next_class: str) -> str:
+    """雛形の State だけを、試験用の問題に置き換えたコード。"""
+    text = (ahc.SHORT_TEMPLATES / f"{name}.py").read_text(encoding="utf-8")
+    head, rest = text.split("class State:", 1)
+    return head + state + "\n\n" + rest[rest.index(f"class {next_class}") :]
+
+
+@pytest.mark.parametrize(("name", "sign"), [("sa", 1), ("sa_max", -1)])
+def test_annealing_template_goes_the_right_way(name: str, sign: int) -> None:
+    """x=30 が最良の 1 変数の問題。向きが逆なら端へ行く。"""
+    state = f"""class State:
+    def __init__(self): self.x = 90
+    def value(self, x): return {sign} * (x - 30) ** 2
+    def calc_score(self): return self.value(self.x)
+    def calc_diff(self, move, budget): return self.value(move[0]) - self.value(self.x)
+    def random_move(self, rng): return (min(100, max(0, self.x + rng.choice((-1, 1)))),)
+    def apply(self, move): self.x = move[0]
+    def kick(self, rng): self.x = rng.randrange(101)
+    def copy_solution(self): return self.x
+    def restore(self, solution): self.x = solution
+    def write_output(self): print(self.x)
+"""
+    code = fill_template(name, state, "Solver").replace("TIME_LIMIT = 1.8", "TIME_LIMIT = 0.3")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == "30"
+
+
+@pytest.mark.parametrize(("work", "turns"), [(0, 50), (3000, 50), (20000, 100)])
+def test_beam_template_keeps_the_time_limit(work: int, turns: int) -> None:
+    """評価の重さが違っても時間を守り、時間が切れても手順を最後まで出す。"""
+    state = f"""class State:
+    def __init__(self): self.turns, self.total = {turns}, 0
+    def copy(self):
+        new = State.__new__(State)
+        new.turns, new.total = self.turns, self.total
+        return new
+    def enumerate_moves(self): return [0, 1, 2]
+    def calc_move_score(self, move):
+        for _ in range({work}): pass
+        return self.total + move
+    def apply(self, move): self.total += move
+    def key(self): return None
+"""
+    code = fill_template("beam", state, "Node").replace("TIME_LIMIT = 1.8", "TIME_LIMIT = 0.5")
+    code += "\nprint(len(moves), sum(moves), time.perf_counter() - START)\n"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    count, total, seconds = done.stdout.split()
+    assert (int(count), int(total)) == (turns, turns * 2)
+    assert float(seconds) < 0.9
 
 
 def test_pahcer_config_uses_judge_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

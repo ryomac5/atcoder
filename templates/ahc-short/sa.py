@@ -1,10 +1,9 @@
-"""AHC用 焼きなまし法テンプレート(骨組み)
+"""AHC用 焼きなまし法テンプレート(骨組み)。最小化用。最大化は sa_max.py
 問題ごとに書くのは State の3点のみ。Solver は触らない。
   1. 状態: __init__ で何を持つか
   2. 評価: calc_score / calc_diff
   3. 近傍: random_move / apply (+ kick)
 受理判定は閾値方式: 許容悪化幅 budget を先に決めるため、重い評価の途中打ち切りができる
-最大化問題は Solver 内のコメント行に切り替える
 """
 
 import math
@@ -90,7 +89,6 @@ class Solver:
                 s.kick(rng)
                 score = s.calc_score()
                 if score < best_score:  # キック直後の解も最良判定にかける
-                    # if score > best_score:  # 最大化の場合
                     best_score, best = score, s.copy_solution()
                 last = it
                 continue
@@ -101,11 +99,9 @@ class Solver:
             budget = -temp * math.log(1.0 - rng.random())  # 許容悪化幅(1.0- は log(0) 回避)
             diff = s.calc_diff(move, budget)
             if diff <= budget:
-                # if diff >= -budget:  # 最大化の場合
                 s.apply(move)
                 score += diff
                 if score < best_score:
-                    # if score > best_score:  # 最大化の場合
                     best_score, best = score, s.copy_solution()
                     last = it
 
