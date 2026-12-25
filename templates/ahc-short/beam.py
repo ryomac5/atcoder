@@ -1,11 +1,8 @@
-"""AHC用 ビームサーチ テンプレート(骨組み)
-問題ごとに書くのは State のみ。Solver は触らない。
-  1. 状態: __init__ (self.turns にターン数) / copy
-  2. 候補: enumerate_moves
-  3. 評価: calc_move_score (大きいほど良い。最小化は符号を反転して持つ)
-  4. 遷移: apply (+ 重複除去の key)
-候補は採点のみ行い、上位の幅の分だけ copy+apply で実体化する
-幅は、残り時間と残りターン数から毎ターン決め直す。時間が切れたら幅 1 で最後まで進む
+"""ビームサーチの雛形。評価は大きいほど良い。最小化なら、符号を反転した値を返す
+
+書くのは State と、最後の出力だけ。Node と Solver は触らない。記入例は examples/beam.py
+毎ターン、全部の候補を採点し、上位だけを残して次へ進む
+残す数は、残り時間から自動で決まる。時間が切れたら 1 つだけ残して最後まで進む
 """
 
 import sys
@@ -14,35 +11,39 @@ import time
 START = time.perf_counter()
 
 # ========== 調整パラメータ ==========
-TIME_LIMIT = 1.8  # 秒。PyPy は起動に 0.1〜0.2 秒かかるので、制限時間より余裕を持たせる
+TIME_LIMIT = 1.8  # 秒。PyPy の起動に 0.1〜0.2 秒かかるので、制限時間より短くする
 FIRST_WIDTH = 100  # 最初のターンの幅。以後は自動で決まる
 MAX_WIDTH = 10_000  # 幅の上限。メモリが足りなければ下げる
 
 
 class State:
+    # ---------- 1. 状態 ----------
     def __init__(self) -> None:
-        # 入力を読み、初期状態と前計算を持つ。self.turns にターン数を入れる
+        # 入力を読む。前計算する。最初の状態を作る。self.turns にターン数を必ず入れる
         pass
 
     def copy(self) -> "State":
-        # State.__new__(State) で作り、読み取り専用の前計算は共有、可変部分だけ複製
+        # 自分の写しを返す。new = State.__new__(State) で作り、属性を 1 つずつ入れる
+        # 変わらないものはそのまま渡し、変わるリストだけ [:] で写す
         pass
 
+    # ---------- 2. 候補と評価 ----------
     def enumerate_moves(self) -> list:
-        # このターンの候補手を列挙する
+        # このターンに打てる手を、全部リストで返す
         pass
 
     def calc_move_score(self, move) -> float:
-        # move を適用した後の評価値を、適用せずに軽く計算する(ここが最重要)
+        # move をした後の評価値。状態は変えない。一番多く呼ばれるので速くする
         pass
 
+    # ---------- 3. 遷移 ----------
     def apply(self, move) -> None:
-        # move を状態に適用する(実体化された上位候補にのみ呼ばれる)
+        # move のとおりに状態を変える
         pass
 
     def key(self):
-        # 重複除去キー。同一とみなせる状態が多い問題で効く。不要なら None
-        return None
+        # 同じとみなす状態で同じ値を返すと、重複が 1 つに減る。例: return (self.x, self.y)
+        return None  # None なら重複を調べない
 
 
 class Node:
@@ -63,6 +64,8 @@ def restore_moves(node: Node | None) -> list:
 
 
 class Solver:
+    """ビームサーチの本体。触らなくてよい。"""
+
     def __init__(self, state: State) -> None:
         self.root = state
 
@@ -116,4 +119,4 @@ class Solver:
 
 
 moves = Solver(State()).run()
-# 出力は問題の形式に合わせる
+# moves は選んだ手のリスト。問題の形式で print する

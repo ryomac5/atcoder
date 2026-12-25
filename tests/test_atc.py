@@ -1,6 +1,7 @@
 """./atc の部品。ネットには出ない。"""
 
 import json
+import math
 import subprocess
 import sys
 import zipfile
@@ -297,6 +298,66 @@ def test_beam_template_keeps_the_time_limit(work: int, turns: int) -> None:
     count, total, seconds = done.stdout.split()
     assert (int(count), int(total)) == (turns, turns * 2)
     assert float(seconds) < 0.9
+
+
+BROKEN_STATE = """class State:
+    def __init__(self): self.x = [90]
+    def calc_score(self): return (self.x[0] - 30) ** 2
+    def calc_diff(self, move, budget): return (move[0] - 30) ** 2 - self.calc_score() + DIFF_ERROR
+    def random_move(self, rng): return (self.x[0] + rng.choice((-1, 1)),)
+    def apply(self, move): self.x[0] = move[0]
+    def copy_solution(self): return COPY
+    def restore(self, solution): self.x = RESTORE
+    def write_output(self): print(self.x[0])
+"""
+
+
+@pytest.mark.parametrize(
+    ("error", "copy", "restore", "message"),
+    [
+        ("0", "self.x[:]", "solution[:]", ""),
+        ("1", "self.x[:]", "solution[:]", "calc_diff か apply"),
+        ("0", "self.x", "solution[:]", "copy_solution か restore"),
+        ("0", "self.x[:]", "solution", "copy_solution か restore"),
+    ],
+)
+def test_check_mode_finds_broken_state(error: str, copy: str, restore: str, message: str) -> None:
+    state = BROKEN_STATE.replace("DIFF_ERROR", error).replace("COPY", copy).replace("RESTORE", restore)
+    code = fill_template("sa", state, "Solver").replace("TIME_LIMIT = 1.8", "TIME_LIMIT = 0.3")
+    done = subprocess.run([sys.executable, "-c", code, "check"], capture_output=True, text=True, check=False)
+    assert (done.returncode == 0) == (message == "")
+    assert message in done.stderr
+
+
+@pytest.mark.parametrize(("name", "start"), [("sa", "class Solver:"), ("beam", "class Node:")])
+def test_example_uses_the_same_solver(name: str, start: str) -> None:
+    """雛形の本体だけを直して、記入例が古いまま残るのを防ぐ。"""
+    template, example = (
+        (ahc.SHORT_TEMPLATES / path).read_text(encoding="utf-8").split(start)[1].split("\nmoves = ")[0]
+        for path in (f"{name}.py", f"examples/{name}.py")
+    )
+    assert template == example
+
+
+def test_examples_solve_their_problems() -> None:
+    circle = [(round(500 + 400 * math.cos(k * 2.4)), round(500 + 400 * math.sin(k * 2.4))) for k in range(30)]
+    cities = "\n".join(["30", *(f"{x} {y}" for x, y in circle)])
+    order = [int(v) for v in run_example("sa", cities, "check").split()]
+    assert sorted(order) == list(range(30))
+    assert sum(math.dist(circle[order[i - 1]], circle[order[i]]) for i in range(30)) < 2 * math.pi * 400
+
+    grid = "3 3 8\n0 1 1\n1 1 1\n1 1 1"  # 8 回で全部のマスを通れる
+    y = x = 0
+    seen = {(0, 0)}
+    for move in run_example("beam", grid).strip():
+        y, x = y + {"U": -1, "D": 1}.get(move, 0), x + {"L": -1, "R": 1}.get(move, 0)
+        seen.add((y, x))
+    assert seen == {(i, j) for i in range(3) for j in range(3)}
+
+
+def run_example(name: str, text: str, *args: str) -> str:
+    command = [sys.executable, str(ahc.SHORT_TEMPLATES / "examples" / f"{name}.py"), *args]
+    return subprocess.run(command, input=text, capture_output=True, text=True, check=True).stdout
 
 
 def test_pahcer_config_uses_judge_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

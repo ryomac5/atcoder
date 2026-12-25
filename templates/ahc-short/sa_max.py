@@ -1,9 +1,11 @@
-"""AHC用 焼きなまし法テンプレート(骨組み)。最大化用。最小化は sa.py
-問題ごとに書くのは State の3点のみ。Solver は触らない。
-  1. 状態: __init__ で何を持つか
-  2. 評価: calc_score / calc_diff
-  3. 近傍: random_move / apply (+ kick)
-受理判定は閾値方式: 許容悪化幅 budget を先に決めるため、重い評価の途中打ち切りができる
+"""焼きなまし法の雛形。最大化用。最小化は sa.py
+
+書くのは State だけ。Solver は触らない。記入例は最小化の examples/sa.py
+検算: uv run main.py check < tools/in/0000.txt
+  差分の計算が間違っていれば、その手を表示して止まる。State を直すたびに走らせる
+温度: T_START と T_END を 3 倍や 1/3 に変え、./atc run の点で決める
+  終わりに出る受理率は、左から序盤・中盤・終盤。良い値は問題によって違う
+  序盤がほぼ 0% なら低すぎ、終盤まで高いままなら高すぎを疑う
 """
 
 import math
@@ -12,59 +14,64 @@ import sys
 import time
 
 START = time.perf_counter()
+CHECK = "check" in sys.argv  # 検算モード。ジャッジは引数を付けないので、消さずに提出してよい
 
 # ========== 調整パラメータ ==========
-TIME_LIMIT = 1.8  # 秒。PyPy は起動に 0.1〜0.2 秒かかるので、制限時間より余裕を持たせる
-T_START = 100.0  # 序盤に受理したい悪化幅の目安
-T_END = 0.1  # 終盤は実質山登り
-CHECK_SPAN = 256  # 時間確認の間引き
-KICK_SPAN = 100_000
+TIME_LIMIT = 1.8  # 秒。PyPy の起動に 0.1〜0.2 秒かかるので、制限時間より短くする
+T_START = 100.0  # 序盤の温度。このくらいの悪化なら受け入れる、という大きさ
+T_END = 0.1  # 終盤の温度。スコアの最小の変化より小さめにする
+KICK_SPAN = 0  # この回数だけ最良が更新されなければ、最良に戻して kick する。0 なら使わない
+CHECK_SPAN = 256  # 時計を見る間隔。1 回の評価が重いなら小さくする
 SEED = 0
 
 
 class State:
     # ---------- 1. 状態 ----------
     def __init__(self) -> None:
-        # 入力を読み、解の表現と前計算データを持つ
+        # 入力を読む。距離などを前計算する。最初の解を作る
         pass
 
     # ---------- 2. 評価 ----------
     def calc_score(self) -> float:
-        # スコアの全計算(初期化とキック後のみ呼ばれる)
+        # いまの解のスコアを、最初から全部計算する。遅くてよい
         pass
 
     def calc_diff(self, move: tuple, budget: float) -> float:
-        # move を適用した場合のスコア差。ここを O(1)~O(小) にするのが最重要
-        # 評価が重い問題では、累積が -budget を下回った時点で -math.inf を返して打ち切る
+        # move をすると、スコアがいくつ増えるか。解は変えない
+        # 一番多く呼ばれる。変わる所だけを計算して速くする
+        # 重いときは、減少が budget を超えた時点で return -math.inf としてよい
         pass
 
     # ---------- 3. 近傍 ----------
     def random_move(self, rng: random.Random) -> tuple | None:
-        # 近傍を1つ提案する。無効な組合せは None
+        # 手を 1 つ選んで返す。例: return (i, j)。無効な手なら None
         pass
 
     def apply(self, move: tuple) -> None:
-        # move を解に適用する(受理決定後にのみ呼ばれる)
+        # move のとおりに解を変える。calc_diff で使う値も更新する
         pass
 
     def kick(self, rng: random.Random) -> None:
-        # 局所解脱出の摂動。不要なら空のままでよい
+        # 解を大きめに崩す。KICK_SPAN が 0 なら書かなくてよい
         pass
 
-    # ---------- 補助 ----------
+    # ---------- 4. 保存と出力 ----------
     def copy_solution(self):
-        # 最良解として保存すべきものを返す
+        # 解の写しを返す。例: return self.order[:]
         pass
 
     def restore(self, solution) -> None:
-        # 保存した解に戻す
+        # 写しから解を戻す。例: self.order = solution[:]。calc_diff で使う値も戻す
         pass
 
     def write_output(self) -> None:
+        # 解を print する
         pass
 
 
 class Solver:
+    """焼きなましの本体。触らなくてよい。"""
+
     def __init__(self, state: State) -> None:
         self.state = state
         self.rng = random.Random(SEED)
@@ -74,40 +81,71 @@ class Solver:
         score = s.calc_score()
         best, best_score = s.copy_solution(), score
         temp = T_START
-        it = last = 0
+        it = last = phase = 0
+        tried, accepted = [0, 0, 0], [0, 0, 0]  # 序盤・中盤・終盤の回数
 
         while True:
             it += 1
+            # 時計を見て、温度を下げる
             if it % CHECK_SPAN == 0:
                 progress = (time.perf_counter() - START) / TIME_LIMIT
                 if progress >= 1.0:
                     break
                 temp = T_START * (T_END / T_START) ** progress
+                phase = int(progress * 3)
 
-            if it - last >= KICK_SPAN:
+            # 行き詰まったら、最良に戻して揺らす
+            if KICK_SPAN and it - last >= KICK_SPAN:
                 s.restore(best)
                 s.kick(rng)
                 score = s.calc_score()
-                if score > best_score:  # キック直後の解も最良判定にかける
+                if score > best_score:
                     best_score, best = score, s.copy_solution()
                 last = it
                 continue
 
+            # 手を 1 つ選ぶ
             move = s.random_move(rng)
             if move is None:
                 continue
-            budget = -temp * math.log(1.0 - rng.random())  # 許容悪化幅(1.0- は log(0) 回避)
+            tried[phase] += 1
+
+            # 許す悪化の幅を先に決める。確率 exp(-悪化/temp) で受け入れるのと同じ
+            budget = -temp * math.log(1.0 - rng.random())
             diff = s.calc_diff(move, budget)
             if diff >= -budget:
                 s.apply(move)
                 score += diff
+                accepted[phase] += 1
+                if CHECK:
+                    self.check(score, f"calc_diff か apply が違う。move = {move}, diff = {diff}")
                 if score > best_score:
                     best_score, best = score, s.copy_solution()
                     last = it
 
+        if CHECK:
+            self.shake(best)
         s.restore(best)
+        if CHECK:
+            self.check(best_score, "copy_solution か restore が違う。リストは [:] で写す")
         s.write_output()
-        print(f"score = {best_score:.2f}  iter = {it}", file=sys.stderr)
+        rates = " / ".join(f"{100 * a / max(t, 1):.1f}%" for a, t in zip(accepted, tried, strict=True))
+        print(f"score = {best_score:.2f}  iter = {it}  受理率 = {rates}", file=sys.stderr)
+
+    def shake(self, best) -> None:
+        # 解を動かしては戻す。写しになっていなければ best まで変わり、次の検算で見つかる
+        for _ in range(3):
+            for _ in range(20):
+                move = self.state.random_move(self.rng)
+                if move is not None:
+                    self.state.calc_diff(move, math.inf)
+                    self.state.apply(move)
+            self.state.restore(best)
+
+    def check(self, score: float, message: str) -> None:
+        actual = self.state.calc_score()
+        if not math.isclose(score, actual, rel_tol=1e-6, abs_tol=1e-6):
+            raise SystemExit(f"検算で不一致: {message}\n  差分で求めた値 {score}  計算し直した値 {actual}")
 
 
 Solver(State()).run()
