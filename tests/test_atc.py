@@ -179,7 +179,6 @@ def test_submission_uses_the_right_source_and_page(tmp_path: Path, monkeypatch: 
         "src/a.py",
         "main/a.py",
         "AHC/ahc999/main.py",
-        "archive/2026-09/new.sh",
         ".env",
     ],
 )

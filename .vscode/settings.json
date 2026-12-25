@@ -42,13 +42,11 @@
   // 入力ケースやビルドの成果物が多いので、監視と検索から外す
   "files.watcherExclude": {
     "**/target/**": true,
-    "archive/**": true,
     "contests/*/tools/**": true,
     "contests/*/work/**": true
   },
   "search.exclude": {
     "**/target": true,
-    "archive": true,
     "contests/*/tools/in": true,
     "contests/*/work": true
   }

@@ -8,9 +8,6 @@ contests/
 /main/
 /AHC/
 
-# 作り直す前の構成と、過去のコンテスト
-archive/
-
 # ログインの Cookie
 .env
 

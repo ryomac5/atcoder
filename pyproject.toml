@@ -54,7 +54,7 @@ ac-library-python = { git = "https://github.com/not522/ac-library-python", rev =
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-extend-exclude = ["archive", "contests"]
+extend-exclude = ["contests"]
 
 [tool.ruff.lint]
 select = [
