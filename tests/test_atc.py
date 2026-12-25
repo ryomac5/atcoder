@@ -1,6 +1,7 @@
 """./atc の部品。ネットには出ない。"""
 
 import json
+import subprocess
 import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -10,7 +11,7 @@ import pytest
 
 from atc import ahc, algo
 from atc.contest import AHC_LONG, AHC_SHORT, ALGO, build_contest
-from atc.env import AtcError
+from atc.env import ROOT, AtcError
 from atc.site import (
     ContestPage,
     convert_statement,
@@ -161,6 +162,30 @@ def test_submission_uses_the_right_source_and_page(tmp_path: Path, monkeypatch: 
         "ahc999/submit?taskScreenName=ahc999_a",
         "ahc998/submit?taskScreenName=ahc998_a",
     ]
+
+
+# ---- 公開しないもの ----
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "contests/abc999/a.py",
+        "contests/ahc999/main.py",
+        "contests/ahc998/src/main.rs",
+        "contests/ahc998/submissions/1226-1500_E0001.rs",
+        "main.py",
+        "main.rs",
+        "src/a.py",
+        "main/a.py",
+        "AHC/ahc999/main.py",
+        "archive/2026-09/new.sh",
+        ".env",
+    ],
+)
+def test_solutions_and_cookie_are_ignored_by_git(path: str) -> None:
+    """公開リポジトリなので、開催中の解答が 1 つでも入ると規則違反になる。"""
+    assert subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", path], check=False).returncode == 0
 
 
 # ---- 生成AIで作った雛形の扱い ----
