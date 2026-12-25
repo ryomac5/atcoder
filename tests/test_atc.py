@@ -1,6 +1,7 @@
 """./atc の部品。ネットには出ない。"""
 
 import json
+import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -9,6 +10,7 @@ import pytest
 
 from atc import ahc, algo
 from atc.contest import AHC_LONG, AHC_SHORT, ALGO, build_contest
+from atc.env import AtcError
 from atc.site import (
     ContestPage,
     convert_statement,
@@ -137,6 +139,30 @@ def test_waiting_message_appears_only_before_start() -> None:
     assert running.describe_wait() == ""
 
 
+def test_submission_uses_the_right_source_and_page(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("atc.contest.CONTESTS", tmp_path)
+    copied: list[bytes] = []
+    opened: list[str] = []
+    monkeypatch.setattr(algo.subprocess, "run", lambda command, **options: copied.append(options["input"]))
+    monkeypatch.setattr(algo.webbrowser, "open", opened.append)
+    monkeypatch.setattr(algo, "fetch_screens", lambda name: {"b": "abc998_x"})
+    for contest, letter, path in [
+        (build_contest("abc999", make_page(1.67, "AtCoder Beginner Contest 999")), "b", "b.py"),
+        (build_contest("ahc999", make_page(4)), "a", "main.py"),
+        (build_contest("ahc998", make_page(240)), "a", "src/main.rs"),
+    ]:
+        source = contest.directory / path
+        source.parent.mkdir(parents=True)
+        source.write_text(path, encoding="utf-8")
+        algo.prepare_submission(contest, letter)
+    assert copied == [b"b.py", b"main.py", b"src/main.rs"]
+    assert [url.split("/contests/")[1] for url in opened] == [
+        "abc999/submit?taskScreenName=abc998_x",
+        "ahc999/submit?taskScreenName=ahc999_a",
+        "ahc998/submit?taskScreenName=ahc998_a",
+    ]
+
+
 # ---- 生成AIで作った雛形の扱い ----
 
 
@@ -184,6 +210,17 @@ def test_template_url_requires_same_public_content(monkeypatch: pytest.MonkeyPat
     assert ahc.find_published_url(contest, template) == ""  # 開始後の版
     git["log"], git["remote"] = "", ""
     assert ahc.find_published_url(contest, template) == ""  # commit も公開先もない
+
+
+def test_tools_zip_is_found_in_downloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cookie がないときは、利用者が落とした zip を使う。関係のない zip は選ばない。"""
+    monkeypatch.setattr(ahc, "DOWNLOADS", tmp_path)
+    with pytest.raises(AtcError, match="zip が見つからない"):
+        ahc.locate_zip(None)
+    for name, member in [("tools.zip", "tools/Cargo.toml"), ("photo.zip", "a.jpg")]:
+        with zipfile.ZipFile(tmp_path / name, "w") as archive:
+            archive.writestr(member, "")
+    assert ahc.locate_zip(None) == (tmp_path / "tools.zip", True)
 
 
 def test_pahcer_config_uses_judge_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

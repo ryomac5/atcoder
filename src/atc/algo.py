@@ -7,9 +7,12 @@ import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
 
-from atc.contest import Contest
+from atc.contest import AHC_LONG, AHC_SHORT, Contest
 from atc.env import TEMPLATES, AtcError, find_runtime
 from atc.site import BASE, LOGIN_HINT, fetch_problems, fetch_screens
+
+# AHC は 1 問だけなので、解答の場所が記号で変わらない
+AHC_SOURCES = {AHC_SHORT: "main.py", AHC_LONG: "src/main.rs"}
 
 # ログインしていないなどで問題の数が分からないときに作る分
 DEFAULT_LETTERS = "abcdefg"
@@ -127,7 +130,7 @@ def print_failure(given: str, expected: str, verdict: Verdict) -> None:
 
 
 def find_source(contest: Contest, letter: str) -> Path:
-    source = contest.directory / f"{letter}.py"
+    source = contest.directory / AHC_SOURCES.get(contest.kind, f"{letter}.py")
     if not source.exists():
         raise AtcError(f"{source} がない")
     return source
