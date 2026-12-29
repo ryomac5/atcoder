@@ -70,17 +70,15 @@ class State:
 
 
 class Solver:
-    """焼きなましの本体。触らなくてよい。"""
-
     def __init__(self, state: State) -> None:
         self.state = state
         self.rng = random.Random(SEED)
 
-    def run(self) -> None:
+    def simulated_annealing(self) -> None:
         s, rng = self.state, self.rng
         score = s.calc_score()
         best, best_score = s.copy_solution(), score
-        temp = T_START
+        T = T_START
         it = last = phase = 0
         tried, accepted = [0, 0, 0], [0, 0, 0]  # 序盤・中盤・終盤の回数
 
@@ -88,11 +86,13 @@ class Solver:
             it += 1
             # 時計を見て、温度を下げる
             if it % CHECK_SPAN == 0:
-                progress = (time.perf_counter() - START) / TIME_LIMIT
-                if progress >= 1.0:
+                now = time.perf_counter()
+                elapsed = now - START
+                if elapsed >= TIME_LIMIT:
                     break
-                temp = T_START * (T_END / T_START) ** progress
-                phase = int(progress * 3)
+                ratio = elapsed / TIME_LIMIT
+                T = T_START ** (1 - ratio) * T_END**ratio
+                phase = int(ratio * 3)
 
             # 行き詰まったら、最良に戻して揺らす
             if KICK_SPAN and it - last >= KICK_SPAN:
@@ -110,8 +110,8 @@ class Solver:
                 continue
             tried[phase] += 1
 
-            # 許す悪化の幅を先に決める。確率 exp(-悪化/temp) で受け入れるのと同じ
-            budget = -temp * math.log(1.0 - rng.random())
+            # 許す悪化の幅を先に決める。確率 exp(-悪化/T) で受け入れるのと同じ
+            budget = -T * math.log(1.0 - rng.random())
             diff = s.calc_diff(move, budget)
             if diff <= budget:
                 s.apply(move)
@@ -148,4 +148,4 @@ class Solver:
             raise SystemExit(f"検算で不一致: {message}\n  差分で求めた値 {score}  計算し直した値 {actual}")
 
 
-Solver(State()).run()
+Solver(State()).simulated_annealing()
