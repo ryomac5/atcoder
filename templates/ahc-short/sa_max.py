@@ -124,23 +124,24 @@ class Solver:
                     last = it
 
         if CHECK:
-            self.shake(best)
+            self.shake(best, best_score)
         s.restore(best)
-        if CHECK:
-            self.check(best_score, "copy_solution か restore が違う。リストは [:] で写す")
         s.write_output()
         rates = " / ".join(f"{100 * a / max(t, 1):.1f}%" for a, t in zip(accepted, tried, strict=True))
         print(f"score = {best_score:.2f}  iter = {it}  受理率 = {rates}", file=sys.stderr)
 
-    def shake(self, best) -> None:
-        # 解を動かしては戻す。写しになっていなければ best まで変わり、次の検算で見つかる
-        for _ in range(3):
-            for _ in range(20):
+    def shake(self, best, best_score: float) -> None:
+        # 1 手動かしては戻し、点が変わらないか調べる。2 回目は、戻した解が写しかどうかを見る
+        self.state.restore(best)
+        for _ in range(20):
+            saved = self.state.copy_solution()
+            for _ in range(2):
                 move = self.state.random_move(self.rng)
                 if move is not None:
                     self.state.calc_diff(move, math.inf)
                     self.state.apply(move)
-            self.state.restore(best)
+                self.state.restore(saved)
+                self.check(best_score, "copy_solution か restore が違う。リストは [:] で写す")
 
     def check(self, score: float, message: str) -> None:
         actual = self.state.calc_score()
